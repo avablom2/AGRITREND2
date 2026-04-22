@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Agritrend{% endblock %}
+
+
+{% block content %}
+<div class="shell dashboard-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">A</div>
+      <div>
+        <div>Agritrend Dashboard</div>
+        <div class="muted">Signed in as {{ username }}</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <form action="{{ url_for('auth.logout_user') }}" method="POST">
+        <button class="button-secondary" type="submit">Logout</button>
+      </form>
+    </nav>
+  </header>
+
+  <section class="dashboard-stage">
+    <section class="page-header dashboard-hero dashboard-hero-grid">
+      <div class="hero-copy">
+        <div class="eyebrow">Personal Dashboard</div>
+        <h1 class="page-title">Your search center for saved setups, pinned results, and regional movement.</h1>
+        <p class="subtitle">Save keeps the query recipe. Pin keeps the result snapshot. This page is the board where both should be easy to scan.</p>
+        <div class="hero-chip-row">
+          <span class="hero-chip">Saved setups</span>
+          <span class="hero-chip">Pinned snapshots</span>
+          <span class="hero-chip">Regional movers</span>
+        </div>
+      </div>
+
+      <aside class="hero-panel">
+        <div class="hero-panel-label">Quick Actions</div>
+        <a class="button-primary hero-cta" href="{{ url_for('search.search') }}">Open search workspace</a>
+        <p class="hero-panel-text">Run a search, save the setup for later, and pin the result you want visible on this board.</p>
+      </aside>
+    </section>
+
+    <section class="stats-grid dashboard-summary-grid">
+      <article class="card metric-card">
+        <div class="eyebrow">Saved Searches</div>
+        <div class="big-number">{{ saved_count }}</div>
+        <div class="metric-footnote">Reusable query setups you can reopen from the workspace.</div>
+      </article>
+      <article class="card metric-card">
+        <div class="eyebrow">Pinned Results</div>
+        <div class="big-number">{{ pinned_count }}</div>
+        <div class="metric-footnote">Snapshots of outputs that deserve a permanent spot on the board.</div>
+      </article>
+      <article class="card metric-card metric-card-accent">
+        <div class="eyebrow">Coverage</div>
+        <div class="big-number">ME / VT / NH</div>
+        <div class="metric-footnote">Current project region across the loaded dataset.</div>
+      </article>
+    </section>
+  </section>
+
+  <section class="dashboard-board">
+    <article class="card dashboard-card pinned-dashboard-card">
+      <div class="section-header">
+        <div>
+          <div class="eyebrow">Pinned Results</div>
+          <h2 class="section-title">Snapshot board</h2>
+        </div>
+        <a class="button-link" href="{{ url_for('search.search') }}">Add more from search</a>
+      </div>
+
+      <div id="pinned-list" class="pinned-list pinned-grid">
+        {% if pinned_results %}
+          {% for pin in pinned_results %}
+            <div class="pinned-card pinned-card-elevated" data-id="{{ pin.id }}">
+              <div class="pinned-header">
+                <div>
+                  <h3>{{ pin.title }}</h3>
+                  <span class="pinned-date">{{ pin.created_at[:10] }}</span>
+                </div>
+                <button class="btn-delete" onclick="deletePin({{ pin.id }})">Delete</button>
+              </div>
+              <div class="pinned-content">
+                {{ pin.result_html | safe }}
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="muted">No pinned results yet. Run an analysis in the workspace and pin the output you want to keep here.</p>
+        {% endif %}
+      </div>
+    </article>
+
+    <div class="dashboard-rail">
+      <article class="card dashboard-card">
+        <div class="section-header">
+          <div>
+            <div class="eyebrow">Saved Searches</div>
+            <h2 class="section-title">Reusable query setups</h2>
+          </div>
+          <a class="button-link" href="{{ url_for('search.search') }}">Create new</a>
+        </div>
+
+        <div class="saved-searches-list">
+          {% if saved_searches %}
+            {% for search in saved_searches %}
+              <article class="saved-search-card dashboard-list-card">
+                <div class="saved-search-topline">
+                  <span class="saved-search-index">{{ loop.index }}</span>
+                  <div class="saved-search-meta">
+                    <h3>{{ search.name }}</h3>
+                    <p>Updated {{ search.updated_at[:10] }}</p>
+                  </div>
+                </div>
+                <div class="saved-search-preview">
+                  <span>{{ search.payload.menu_choice }}</span>
+                  <span>{{ search.payload.commodity_name or search.payload.compare_commodities or search.payload.state_input or 'General search' }}</span>
+                </div>
+                <div class="saved-search-actions">
+                  <a class="button-primary" href="{{ url_for('search.search') }}?saved_search={{ search.id }}">Open in workspace</a>
+                </div>
+              </article>
+            {% endfor %}
+          {% else %}
+            <p class="muted">No saved searches yet. Head to the search workspace and save your first setup.</p>
+          {% endif %}
+        </div>
+      </article>
+
+      <article class="card dashboard-card market-watch-card">
+        <div class="section-header">
+          <div>
+            <div class="eyebrow">Market Watch</div>
+            <h2 class="section-title">Trend highlights</h2>
+          </div>
+        </div>
+
+        <div class="trend-grid">
+          <div class="trend-column">
+            <h3>Top Growing</h3>
+            <ul class="list">
+              {% for item in top_growing %}
+                <li><span>{{ item.commodity }}</span><span class="pill">+{{ "%.1f"|format(item.percent_change) }}%</span></li>
+              {% endfor %}
+            </ul>
+          </div>
+          <div class="trend-column">
+            <h3>Top Declining</h3>
+            <ul class="list">
+              {% for item in top_declining %}
+                <li><span>{{ item.commodity }}</span><span class="pill decline">{{ "%.1f"|format(item.percent_change) }}%</span></li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+</div>
+
+<script>
+async function deletePin(id) {
+    const response = await fetch('/api/pin/' + id, { method: 'DELETE' });
+    if (!response.ok) {
+        return;
+    }
+
+    const card = document.querySelector(`.pinned-card[data-id="${id}"]`);
+    if (card) {
+        card.remove();
+    }
+
+    const list = document.getElementById('pinned-list');
+    if (!list.querySelector('.pinned-card')) {
+        list.innerHTML = '<p class="muted">No pinned results yet. Run an analysis in the workspace and pin the output you want to keep here.</p>';
+    }
+}
+</script>
+{% endblock %}

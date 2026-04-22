@@ -1,0 +1,383 @@
+{% extends "base.html" %}
+
+{% block title %}Search Workspace - Agritrend{% endblock %}
+
+{% block content %}
+<div class="shell dashboard-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">A</div>
+      <div>
+        <div>Search Workspace</div>
+        <div class="muted">
+          {% if username %}
+            Signed in as {{ username }}. Save searches and pin results to your dashboard.
+          {% else %}
+            Explore the dataset. Sign in to save searches and pin results.
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="{{ url_for('index') }}">Landing</a>
+      <a href="{{ url_for('dashboard.dashboard') }}">Dashboard</a>
+    </nav>
+  </header>
+
+  <section class="page-header dashboard-hero">
+    <div>
+      <div class="eyebrow">Search Dashboard</div>
+      <h1 class="page-title">Build a search, save it, then pin the result you want to keep.</h1>
+      <p class="subtitle">The left side controls the query. The right side holds the current result. Saved searches stay reusable, while pinned results keep a snapshot on your dashboard.</p>
+    </div>
+  </section>
+
+  <section class="workspace-grid">
+    <aside class="dashboard-stack">
+      <article class="panel dashboard-card">
+        <div class="eyebrow">Step 1</div>
+        <h2 class="section-title">Choose an analysis</h2>
+
+        <label for="menu_choice">Select action</label>
+        <select name="menu_choice" id="menu_choice" class="dashboard-select" onchange="toggleFilters()">
+          <option value="1">Show summary of all trends</option>
+          <option value="2">Show top growing commodities</option>
+          <option value="3">Show declining commodities</option>
+          <option value="4">View specific commodity trend</option>
+          <option value="5">Compare commodities</option>
+          <option value="6">Set year range filter</option>
+          <option value="7">Set state filter</option>
+        </select>
+
+        <div id="group-compare" class="filter-group" style="display:none;">
+          <label for="compare_commodities">Commodities to compare</label>
+          <input name="compare_commodities" id="compare_commodities" type="text" placeholder="CORN, CATTLE, SOYBEANS" />
+        </div>
+
+        <div id="group-commodity" class="filter-group" style="display:none;">
+          <label for="commodity_name">Commodity name</label>
+          <input name="commodity_name" id="commodity_name" type="text" placeholder="CORN" />
+        </div>
+
+        <div id="group-state" class="filter-group" style="display:none;">
+          <label for="state_input">State filter</label>
+          <input name="state_input" id="state_input" type="text" placeholder="MAINE VERMONT" />
+          <p class="hint-text">Available states: Vermont, Maine, New Hampshire.</p>
+        </div>
+
+        <div id="group-years" class="filter-group" style="display:none;">
+          <label for="start_year">Start year</label>
+          <input name="start_year" id="start_year" type="number" placeholder="2018" />
+          <label for="end_year">End year</label>
+          <input name="end_year" id="end_year" type="number" placeholder="2025" />
+        </div>
+
+        <div id="show-commodities" class="helper-action" style="display:none;">
+          <button class="button-secondary" type="button" onclick="runAnalysis('show_commodities')">Show commodity options</button>
+        </div>
+
+        <div class="dashboard-actions">
+          <button class="button-primary" type="button" onclick="runAnalysis()">Run analysis</button>
+          <a href="{{ url_for('search.search_reset') }}" class="button-link">Reset filters</a>
+        </div>
+      </article>
+
+      <article class="panel dashboard-card">
+        <div class="eyebrow">Step 2</div>
+        <h2 class="section-title">Save this search</h2>
+        <label for="saved_search_name">Saved search name</label>
+        <input
+          id="saved_search_name"
+          type="text"
+          placeholder="Example: Maine corn trend"
+          {% if not can_manage_searches %}disabled{% endif %}
+        />
+        <p class="hint-text">Saving stores the search setup, not the current result snapshot.</p>
+        <div class="dashboard-actions">
+          <button
+            class="button-secondary"
+            type="button"
+            onclick="saveSearch()"
+            {% if not can_manage_searches %}disabled{% endif %}
+          >
+            Save search
+          </button>
+        </div>
+        {% if not can_manage_searches %}
+          <p class="hint-text">Sign in to save reusable searches.</p>
+        {% endif %}
+      </article>
+
+      <article class="panel dashboard-card">
+        <div class="eyebrow">Step 3</div>
+        <h2 class="section-title">Saved searches</h2>
+        <div id="saved-searches-list" class="saved-searches-list">
+          <p class="muted">Loading saved searches...</p>
+        </div>
+      </article>
+    </aside>
+
+    <section class="results-column">
+      <article class="table-card dashboard-card dashboard-result-card">
+        <div class="result-header">
+          <div>
+            <div class="eyebrow">Step 4</div>
+            <h2 class="section-title">Current result</h2>
+          </div>
+          <button
+            class="button-secondary"
+            type="button"
+            onclick="pinToDashboard()"
+            {% if not can_manage_searches %}disabled{% endif %}
+          >
+            Pin result
+          </button>
+        </div>
+
+        <div id="result-content" class="result-content">
+          <div class="info-message">
+            Run an analysis to generate a result. Then save the search setup or pin the result to your dashboard.
+          </div>
+        </div>
+      </article>
+    </section>
+  </section>
+</div>
+
+<script>
+const canManageSearches = {{ 'true' if can_manage_searches else 'false' }};
+
+function getPayload() {
+    return {
+        menu_choice: document.getElementById('menu_choice').value,
+        commodity_name: document.getElementById('commodity_name').value.trim(),
+        compare_commodities: document.getElementById('compare_commodities').value.trim(),
+        state_input: document.getElementById('state_input').value.trim(),
+        start_year: document.getElementById('start_year').value,
+        end_year: document.getElementById('end_year').value
+    };
+}
+
+function toggleFilters() {
+    const choice = document.getElementById('menu_choice').value;
+    const allGroups = ['group-compare', 'group-commodity', 'group-state', 'group-years', 'show-commodities'];
+
+    allGroups.forEach(id => {
+        const element = document.getElementById(id);
+        if (element) {
+            element.style.display = 'none';
+        }
+    });
+
+    if (choice === '4') {
+        document.getElementById('group-commodity').style.display = 'block';
+        document.getElementById('show-commodities').style.display = 'block';
+    } else if (choice === '5') {
+        document.getElementById('group-compare').style.display = 'block';
+    } else if (choice === '6') {
+        document.getElementById('group-years').style.display = 'block';
+    } else if (choice === '7') {
+        document.getElementById('group-state').style.display = 'block';
+    }
+}
+
+function renderResults(data) {
+    let html = `<div class="result-eyebrow-row"><div class="eyebrow">Analysis Output</div><h3>${data.title || 'Results'}</h3></div>`;
+
+    if (data.type === 'table' || data.type === 'summary') {
+        html += `<table class="results-table">
+            <thead><tr><th>#</th><th>Commodity</th><th>Change</th></tr></thead><tbody>`;
+        data.data.forEach((item, index) => {
+            const positive = item.percent_change >= 0;
+            html += `<tr>
+                <td>${index + 1}</td>
+                <td>${item.commodity}</td>
+                <td class="${positive ? 'positive' : 'negative'}">${positive ? '&uarr;' : '&darr;'} ${item.percent_change.toFixed(1)}%</td>
+            </tr>`;
+        });
+        html += '</tbody></table>';
+    } else if (data.type === 'commodity') {
+        const trendClass = data.data.direction === 'increasing' ? 'positive' : data.data.direction === 'decreasing' ? 'negative' : '';
+        html += `<p class="metric-summary">Trend: <span class="${trendClass}">${data.data.direction}</span></p>`;
+        data.data.metrics.forEach(metric => {
+            html += `<h4>${metric.name} (${metric.percent_change >= 0 ? '+' : ''}${metric.percent_change}%)</h4>
+                <table class="results-table">
+                    <thead><tr><th>Year</th><th>Value</th></tr></thead><tbody>`;
+            metric.points.forEach(point => {
+                html += `<tr><td>${point.year}</td><td>${Math.round(point.value).toLocaleString()}</td></tr>`;
+            });
+            html += '</tbody></table>';
+        });
+    } else if (data.type === 'compare') {
+        data.data.forEach(item => {
+            html += `<h4>${item.commodity}</h4>
+                <table class="results-table">
+                    <thead><tr><th>Year</th><th>Value</th></tr></thead><tbody>`;
+            item.points.forEach(point => {
+                html += `<tr><td>${point.year}</td><td>${Math.round(point.value).toLocaleString()}</td></tr>`;
+            });
+            html += '</tbody></table>';
+        });
+    } else if (data.type === 'list') {
+        html += `<table class="results-table">
+            <thead><tr><th>#</th><th>Commodity</th></tr></thead><tbody>`;
+        data.data.forEach((item, index) => {
+            html += `<tr><td>${index + 1}</td><td>${item}</td></tr>`;
+        });
+        html += '</tbody></table>';
+    } else {
+        html += `<pre>${data.result || 'No results'}</pre>`;
+    }
+
+    document.getElementById('result-content').innerHTML = html;
+}
+
+async function runAnalysis(actionType = null, providedPayload = null) {
+    const payload = providedPayload || getPayload();
+    payload.action = actionType;
+
+    const response = await fetch('/api/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    renderResults(data);
+}
+
+async function saveSearch() {
+    if (!canManageSearches) {
+        alert('Please sign in to save searches.');
+        return;
+    }
+
+    const name = document.getElementById('saved_search_name').value.trim();
+    if (!name) {
+        alert('Add a name for this saved search first.');
+        return;
+    }
+
+    const response = await fetch('/api/saved-searches', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            name,
+            payload: getPayload()
+        })
+    });
+    const data = await response.json();
+
+    if (!response.ok) {
+        alert(data.error || 'Unable to save search.');
+        return;
+    }
+
+    document.getElementById('saved_search_name').value = '';
+    loadSavedSearches();
+}
+
+function populateForm(payload) {
+    document.getElementById('menu_choice').value = payload.menu_choice || '1';
+    document.getElementById('commodity_name').value = payload.commodity_name || '';
+    document.getElementById('compare_commodities').value = payload.compare_commodities || '';
+    document.getElementById('state_input').value = payload.state_input || '';
+    document.getElementById('start_year').value = payload.start_year || '';
+    document.getElementById('end_year').value = payload.end_year || '';
+    toggleFilters();
+}
+
+async function loadSavedSearches() {
+    const list = document.getElementById('saved-searches-list');
+
+    if (!canManageSearches) {
+        list.innerHTML = '<p class="muted">Sign in to keep saved searches here.</p>';
+        return;
+    }
+
+    const response = await fetch('/api/saved-searches');
+    const searches = await response.json();
+
+    if (!searches.length) {
+        list.innerHTML = '<p class="muted">No saved searches yet. Build one and click Save search.</p>';
+        return;
+    }
+
+    let html = '';
+    searches.forEach(search => {
+        const payload = encodeURIComponent(JSON.stringify(search.payload));
+        html += `
+            <article class="saved-search-card">
+              <div class="saved-search-meta">
+                <h3>${search.name}</h3>
+                <p>Updated ${new Date(search.updated_at).toLocaleDateString()}</p>
+              </div>
+              <div class="saved-search-actions">
+                <button class="button-primary" type="button" onclick="applySavedSearch('${payload}')">Load</button>
+                <button class="button-link danger-text" type="button" onclick="deleteSavedSearch(${search.id})">Delete</button>
+              </div>
+            </article>
+        `;
+    });
+    list.innerHTML = html;
+
+    const savedSearchId = new URLSearchParams(window.location.search).get('saved_search');
+    if (savedSearchId) {
+        const matchedSearch = searches.find(search => String(search.id) === savedSearchId);
+        if (matchedSearch) {
+            populateForm(matchedSearch.payload);
+            runAnalysis(null, matchedSearch.payload);
+        }
+    }
+}
+
+function applySavedSearch(encodedPayload) {
+    const payload = JSON.parse(decodeURIComponent(encodedPayload));
+    populateForm(payload);
+    runAnalysis(null, payload);
+}
+
+async function deleteSavedSearch(id) {
+    const response = await fetch('/api/saved-searches/' + id, { method: 'DELETE' });
+    if (response.ok) {
+        loadSavedSearches();
+    }
+}
+
+async function pinToDashboard() {
+    if (!canManageSearches) {
+        alert('Please sign in to pin results.');
+        return;
+    }
+
+    const resultContent = document.getElementById('result-content');
+    const title = resultContent.querySelector('h3');
+
+    if (!title) {
+        alert('Run an analysis before pinning.');
+        return;
+    }
+
+    const response = await fetch('/api/pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            title: title.textContent,
+            result_html: resultContent.innerHTML
+        })
+    });
+    const data = await response.json();
+
+    if (!response.ok) {
+        alert(data.error || 'Unable to pin this result.');
+        return;
+    }
+
+    alert('Pinned to your dashboard.');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    toggleFilters();
+    loadSavedSearches();
+});
+</script>
+{% endblock %}

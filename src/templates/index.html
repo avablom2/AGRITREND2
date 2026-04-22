@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Agritrend — See The Trend, Grow Smarter{% endblock %}
+
+{% block content %}
+<div class="lp-wrap">
+  <div class="lp-hero">
+    <div class="lp-hero-inner">
+      <div>
+        <div class="lp-tag">Agricultural Intelligence</div>
+        <h1 class="lp-h1">See the trend.<br><em>Grow smarter.</em></h1>
+        <p class="lp-sub">Track commodity price movements and regional market shifts across Maine, Vermont, and New Hampshire.</p>
+      </div>
+
+      <div class="lp-card">
+        <div class="lp-card-label">Get started</div>
+        <a href="{{ url_for('auth.register') }}" class="lp-btn-p">Create an account</a>
+        <a href="{{ url_for('auth.login') }}" class="lp-btn-g">Sign in</a>
+        <div class="lp-divider"></div>
+        <div class="lp-stat-row">
+          <div>
+            <div class="lp-stat-val">50+</div>
+            <div class="lp-stat-lbl">Commodities</div>
+          </div>
+          <div>
+            <div class="lp-stat-val">3</div>
+            <div class="lp-stat-lbl">States</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lp-strip">
+    <div class="lp-feature">
+
+      <h3>Trend Analysis</h3>
+      <p>Search and compare commodity price trends across years and regions.</p>
+    </div>
+    <div class="lp-feature">
+
+      <h3>Save & Pin</h3>
+      <p>Save search setups and pin result snapshots to your personal dashboard.</p>
+    </div>
+    <div class="lp-feature">
+      <h3>Regional Data</h3>
+      <p>ME, VT, and NH market coverage with top growing and declining movers.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
